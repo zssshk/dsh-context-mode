@@ -1,0 +1,11 @@
+# dsh-context-mode bundle patch
+#
+# 注册 Context Mode 插件：ctx_* 工具 + pre/post-execute 拦截。
+# 引擎在包内 vendor/（fork 版 context-mode，dsh 适配），索引库 ~/.context-mode。
+- insert:
+  - id: context-mode
+    name: 'dsh-context-mode'
+    config:
+      enabled: true
+      replaceMinBytes: 4096
+      hookTimeoutMs: 15000
