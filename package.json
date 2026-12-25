@@ -48,7 +48,8 @@
     "vendor/LICENSE-context-mode",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "icon.svg"
   ],
   "keywords": [
     "dsh",
@@ -73,5 +74,6 @@
     "prepack": "npm run build",
     "test": "npm run build && node test/own-file-check.mjs && node test/engine-check.mjs && node test/plugin-check.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
-  }
+  },
+  "icon": "./icon.svg"
 }
