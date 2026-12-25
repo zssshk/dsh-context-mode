@@ -83,7 +83,7 @@ export class EngineClient {
       await this.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'dsh-context-mode', version: '0.1.0' },
+        clientInfo: { name: 'dsh-context-mode', version: '0.1.2' },
       }, 30_000);
       this.notify('notifications/initialized', {});
     })();

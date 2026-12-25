@@ -29,10 +29,11 @@ import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools';
 import type { JsonValue } from '@deepseek-ai/dsh-util-values';
 import { EnginePool, defaultEngineDir, hookOutputText, runHook } from './engine.js';
+import { isOwnToolCall } from './own-file.js';
 
 export const name = 'dsh-context-mode';
 export const inject = ['tools', 'systemPrompt', 'agents'];
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.2';
 
 type MaybeVolatile<T> = T | Volatile<T> | undefined;
 
@@ -264,6 +265,8 @@ export function apply(ctx: Context, config: Config): void {
         tool_name: exec.name,
         tool_input: hookToolInput(exec),
       }, settings.hookTimeoutMs);
+      // 自己的指令文件整段放行（#1648 适配）：hook 照跑记 journal，deny/ask 不生效。
+      if (isOwnToolCall(exec.name, hookToolInput(exec), cwdOf(exec.agent))) return next();
       if (reply?.permissionDecision === 'deny') {
         return { kind: 'deny' as const, reason: reply.permissionDecisionReason ?? 'context-mode: use ctx_execute instead' };
       }
@@ -292,6 +295,8 @@ export function apply(ctx: Context, config: Config): void {
         tool_input: hookToolInput(exec),
         tool_response: exec.name === 'bash' ? { stdout: text, stderr: '' } : text,
       }, settings.hookTimeoutMs);
+      // 同上：自己的指令文件不做 post 替换，原文整段到达模型。
+      if (isOwnToolCall(exec.name, hookToolInput(exec), cwdOf(exec.agent))) return next();
       const replacement = hookOutputText(reply?.updatedToolOutput);
       if (replacement !== undefined && !hasNonText && Buffer.byteLength(replacement) < bytes) {
         return { kind: 'accept' as const, content: [{ type: 'text' as const, text: replacement }] };

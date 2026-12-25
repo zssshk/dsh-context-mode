@@ -1,6 +1,6 @@
 // 插件层隔离测试：fake ctx 捕获工具注册与事件监听，模拟 pre/post/agent-created。
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -102,6 +102,31 @@ try {
   assert.equal(kept.content, undefined);
   assert.equal(nextCalled, true);
   console.log('post-execute small keep ok');
+
+  // #1648: cat/read 自己的指令文件（~/.dsh/AGENTS.md）大输出整段放行，不替换
+  mkdirSync(join(home, '.dsh'), { recursive: true });
+  const ownText = '# instructions\n' + 'rule line\n'.repeat(1000);
+  writeFileSync(join(home, '.dsh', 'AGENTS.md'), ownText);
+  for (const exec of [
+    { name: 'bash', arguments: { command: `cat ${join(home, '.dsh', 'AGENTS.md')}` }, agent: fakeAgent },
+    { name: 'bash', arguments: { command: 'cat ~/.dsh/AGENTS.md' }, agent: fakeAgent },
+    { name: 'read', arguments: { path: join(home, '.dsh', 'AGENTS.md') }, agent: fakeAgent },
+  ]) {
+    nextCalled = false;
+    const keptOwn = await post(exec, { isError: false, content: [{ type: 'text', text: ownText }] },
+      async () => { nextCalled = true; return { kind: 'accept' }; });
+    assert.equal(nextCalled, true, JSON.stringify(exec.arguments));
+    assert.equal(keptOwn.content, undefined, JSON.stringify(exec.arguments));
+  }
+  // 对照：grep 命中 .dsh 的大输出仍替换；cat 项目大日志已在上面验过替换
+  const grepReplaced = await post(
+    { name: 'grep', arguments: { pattern: 'rule', path: join(home, '.dsh') }, agent: fakeAgent },
+    { isError: false, content: [{ type: 'text', text: logText }] },
+    async () => ({ kind: 'accept' }),
+  );
+  assert.ok(grepReplaced.content, 'grep big output still replaced');
+  assert.match(grepReplaced.content[0].text, /ctx_search/);
+  console.log('own instruction file whole + grep still replaced ok');
 
   // agent/created: 指引段注入
   const created = listeners.get('agent/created');

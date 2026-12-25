@@ -9,13 +9,14 @@ Context Mode 官方支持 Claude Code、Codex、Gemini CLI 等 11 个 agent，�
 - **拦截**（与官方宿主同一套 policy，经引擎 hook）：
   - `tools/pre-execute`：大文件 `read` 被 deny 并给出 `ctx_execute` 改道指令。
   - `tools/post-execute`：大工具结果（默认 ≥4KB）全文进索引，模型只拿到截断片段 + `ctx_search` 句柄；`write`/`edit` 始终记 journal 供 `ctx_resume`。
+  - 自己的指令文件整段放行（上游 #1648 适配，插件层实现）：`~/.dsh`（或 `$DSH_HOME`）与 `~/.agents/skills` 内的 `.md`（如 `AGENTS.md`、`prompt-inject.md`、SKILL.md）用 `read` 或单文件 `cat` 等 dump 命令读时不 deny、不替换，原文整段到达模型；项目里的 `.md`、grep、管道/链式命令照常替换。
   - `agent/created`：注入使用指引段；resume/compact 时注入引擎恢复提示。
 - **fail-open**：引擎挂了、hook 超时、解析失败，一律放行原工具调用。
 
 ## 安装
 
 ```sh
-dsh plugin --profile web add ./dsh-context-mode-0.1.0.tgz
+dsh plugin --profile web add ./dsh-context-mode-0.1.2.tgz
 # 重启 dsh-web 后生效；新会话系统提示里会出现 Context Mode 指引段，
 # 工具列表里出现 ctx_execute 等 6 个工具。
 ```
